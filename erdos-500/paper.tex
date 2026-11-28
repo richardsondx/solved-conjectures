@@ -1,0 +1,305 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+
+\title{An Exact Inclusion-Exclusion Formula for the Tetrahedron Extremal Count}
+\author{Richardson Dackam\\Independent researcher}
+\date{November 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper explains a Lean proof of an exact formula for the tetrahedron extremal count.
+The formula counts the sizes that occur among tetrahedron free 3-uniform hypergraphs on $n$ vertices.
+It uses inclusion-exclusion over the 4-vertex blocks of the vertex set.
+The Lean proof appears in PR 12914, in 262 lines.
+The formal statement \texttt{Erdos500.erdos\_500} closes through \verb|OMA.solution|, the closing theorem of the answer record OMA, conditional on answer equality, with \verb|value_eq_extremal| as the main step, and the asymptotic problem stays open.
+The paper states the formula, sketches the inclusion-exclusion argument, works the case $n = 4$ by hand,
+and gives the cost of the sum.
+\end{abstract}
+
+\section{Introduction}
+
+Fix a positive integer $n$.
+Write $\mathrm{ex}_3(n, K_4^3)$ for the largest number of triples in a 3-uniform hypergraph
+on $n$ vertices with no tetrahedron, where a tetrahedron means 4 vertices carrying all 4 of their triples.
+The problem asks for this number for every $n$ \cite{erdos500}.
+The asymptotic form of the problem asks for the limit of $\mathrm{ex}_3(n, K_4^3) / \binom{n}{3}$
+as $n$ grows \cite{erdos500}.
+
+The Lean proof in PR 12914 gives an exact finite formula for $\mathrm{ex}_3(n, K_4^3)$ \cite{pr12914}.
+It counts the sizes that occur among tetrahedron free families of triples, and the largest such size
+equals $\mathrm{ex}_3(n, K_4^3)$.
+The proof runs in Lean 4, in the file \texttt{proofs/Erdos500.erdos\_500.lean}, in 262 lines.
+The repository is \url{https://github.com/GuillaumeBAUD-coder/open-math-agents}.
+The head commit is \texttt{bb3150e0b3c3c90beaaf7d525617caf6ef8e8944}.
+The merge commit is \texttt{c50d4ae64e9a751be1c0e2b47356f2af031eb13e}.
+The PR body records the check command \texttt{tools/oma.sh check}.
+It imports the formal statement from \texttt{FormalConjectures.ErdosProblems.500} \cite{formal500}.
+The site Left to Solve lists the proof as accepted, with statement verification pending, as of 28 November 2026 \cite{lefttosolve}.
+
+The author is an independent researcher using discovery skills he built with GPT-6.2 Astra.
+GPT-6.2 Astra, running as the Codex agent, produced the Lean proof in the PR 12914 proof run \cite{pr12914}.
+The credit for the proof belongs with that agent run, and this paper explains the proof in plain language.
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{What this paper proves, and what it leaves open.}
+\begin{itemize}
+\item The paper proves an exact formula for $\mathrm{ex}_3(n, K_4^3)$ for every finite $n$, by counting admissible sizes.
+\item The paper proves no $5/9$ asymptotic value for the Tur\'an density.
+\item The paper gives no closed form for the extremal number as a function of $n$.
+\item The paper gives no new upper bound on the Tur\'an density.
+\item The Tur\'an conjecture stays open, and the original problem on \texttt{erdosproblems.com/500} stays open \cite{erdos500}.
+\item Left to Solve lists the Lean proof as accepted, with statement verification pending \cite{lefttosolve}.
+\end{itemize}
+\end{minipage}}
+\end{center}
+
+\section{The problem}
+
+A 3-uniform hypergraph on $n$ vertices has triples for edges.
+A tetrahedron $K_4^3$ is a set of 4 vertices with all $\binom{4}{3} = 4$ of its triples present.
+The extremal number $\mathrm{ex}_3(n, K_4^3)$ is the largest number of triples in a hypergraph on $n$ vertices
+with no tetrahedron inside it.
+The Tur\'an density $\pi(K_4^3)$ is the limit of $\mathrm{ex}_3(n, K_4^3) / \binom{n}{3}$ as $n$ grows,
+when the limit exists.
+
+Tur\'an gave a construction with density $5/9$ in the limit, so $\pi(K_4^3)$ is at least $5/9$ \cite{erdos500}.
+The conjecture says the density equals $5/9$ exactly.
+The older Razborov bound is $0.5611666$, proved by Razborov in 2010 \cite{razborov}.
+A newer bound goes below $0.557789$, proved by Jeong, Park, Im, Lee, and Yang \cite{jpily26}.
+The bound below $0.557789$ is the best known bound cited here.
+The quoted bound below $0.557789$ sits about $0.0022$ above $5/9$.
+That separation is small in absolute terms, and it still blocks the conjecture,
+because the upper bound must reach $5/9 = 0.555\ldots$ to close it.
+The formal statement in the Lean library records the $5/9$ claim as a separate open reduction \cite{formal500}.
+
+The Lean proof takes a different route.
+It gives a finite formula for $\mathrm{ex}_3(n, K_4^3)$ for each fixed $n$.
+The formula counts sizes, and the largest size that occurs equals the extremal number.
+The formula gives no information about the limit as $n$ grows, because it sums over all 4-vertex blocks,
+and that sum grows far too fast for large $n$.
+Section 5 gives the exact term count.
+
+\section{The counting formula}
+
+Work inside the namespace \texttt{K4Count} of the Lean file.
+Write $\mathrm{Fin}\, n$ for the vertex set $\{0, 1, \ldots, n-1\}$.
+An edge is a finite set of vertices.
+
+\begin{definition}[Triples and blocks]
+The set $\mathrm{triples}\ n$ holds all 3-element subsets of $\mathrm{Fin}\, n$.
+The set $\mathrm{blocks}\ n$ holds all 4-element subsets of $\mathrm{Fin}\, n$.
+The counts are $|\mathrm{triples}\ n| = \binom{n}{3}$ and $|\mathrm{blocks}\ n| = \binom{n}{4}$.
+\end{definition}
+
+\begin{definition}[Forced triples]
+For a set $T$ of blocks, $\mathrm{forced}\ T$ is the union over $S \in T$ of the triples inside $S$.
+Each block $S$ forces its $\binom{4}{3} = 4$ triples, so $|\mathrm{forced}\ T| \le 4 |T|$.
+\end{definition}
+
+\begin{definition}[The inclusion-exclusion count]
+For integers $n$ and $q$, define
+\begin{equation}
+\mathrm{ieCount}\ n\ q = \sum_{T \subseteq \mathrm{blocks}\ n}
+(-1)^{|T|} \binom{|\mathrm{triples}\ n| - |\mathrm{forced}\ T|}{q - |\mathrm{forced}\ T|},
+\label{eq:iecount}
+\end{equation}
+where a term contributes $0$ when $|\mathrm{forced}\ T| > q$.
+The sum runs over the powerset of $\mathrm{blocks}\ n$, so it has $2^{\binom{n}{4}}$ terms, and that count is summands for one $q$.
+The binomial coefficient counts the ways to choose the remaining $q - |\mathrm{forced}\ T|$ triples
+from the triples outside $\mathrm{forced}\ T$.
+\end{definition}
+
+\begin{definition}[The value]
+Define $\mathrm{value}\ n$ as the number of integers $q$ in $[1, |\mathrm{triples}\ n|]$ with
+$0 < \mathrm{ieCount}\ n\ q$.
+The count starts at $q = 1$, so the empty family contributes nothing to the value.
+\end{definition}
+
+\begin{definition}[Safe families]
+A family $H$ of triples is safe when no block $S$ has all of its triples inside $H$.
+In symbols, $\mathrm{safe}\ H$ means for every $S \in \mathrm{blocks}\ n$, the set $S.powersetCard\ 3$
+fails to sit inside $H$.
+Define $\mathrm{safeCount}\ n\ q$ as the number of $q$-element subsets $H$ of $\mathrm{triples}\ n$ with $\mathrm{safe}\ H$.
+Define $\mathrm{admissible}\ n$ as the powerset of $\mathrm{triples}\ n$ filtered by $\mathrm{safe}$,
+so $\mathrm{admissible}\ n$ holds exactly the safe families.
+Lean defines $\mathrm{safeCount}$ and $\mathrm{admissible}$ as noncomputable.
+\end{definition}
+
+The Lean file proves three facts that tie these definitions together.
+
+\begin{theorem}[\texttt{ieCount\_eq\_safeCount}]
+For all $n$ and $q$, $\mathrm{ieCount}\ n\ q = \mathrm{safeCount}\ n\ q$ as integers.
+\end{theorem}
+
+\begin{lemma}[\texttt{ieCount\_pos\_iff}]
+For all $n$ and $q$, $0 < \mathrm{ieCount}\ n\ q$ holds exactly when a safe family $H$ of size $q$ exists.
+\end{lemma}
+
+\begin{lemma}[\texttt{safe\_iff\_forbidden}]
+For every family $H$ of triples, $\mathrm{safe}\ H$ holds exactly when $H$ holds no complete hypergraph on 3 and 4,
+in the library sense of \texttt{ContainsCompleteHypergraph}.
+\texttt{ContainsCompleteHypergraph} says a family holds every triple inside some set of 4 vertices.
+\end{lemma}
+
+The main theorem turns the count of occurring sizes into the extremal number.
+
+\begin{theorem}[\texttt{value\_eq\_extremal}]
+For all $n$,
+\begin{equation}
+\mathrm{value}\ n = \mathrm{Hypergraph.cliqueExtremalNumber}\ n\ 3\ 4.
+\end{equation}
+The right side is the library name for $\mathrm{ex}_3(n, K_4^3)$.
+$\mathrm{cliqueExtremalNumber}$ counts the most triples a tetrahedron free hypergraph can hold.
+\end{theorem}
+
+OMA is the answer record the project requires for each problem, and \verb|OMA.answer| is the submitted answer function.
+The file then sets $\mathrm{OMA.answer} = \mathrm{value}$ and proves $\mathrm{OMA.solution}$,
+which closes the formal statement \texttt{erdos\_500} from the equality of the two answer functions.
+The value counts sizes, and the largest size in a downward closed family equals the maximum size,
+so the count of occurring sizes equals the maximum itself.
+Section 4 explains the inclusion-exclusion step, and the size counting step uses the same downward closure.
+
+\section{Why the count is exact}
+
+Fix $n$ and $q$.
+Count the $q$-element families $H$ of triples that are safe.
+Inclusion-exclusion over the blocks gives the count in one sum.
+
+Start with all $\binom{|\mathrm{triples}\ n|}{q}$ families of size $q$.
+For each block $S$, call a family bad for $S$ when it holds all 4 triples of $S$.
+A family is safe exactly when it is bad for no block.
+Inclusion-exclusion over the blocks corrects the overcount by alternating signs over sets $T$ of blocks.
+
+Fix a set $T$ of blocks.
+A family $H$ of size $q$ is bad for every $S \in T$ exactly when $\mathrm{forced}\ T \subseteq H$.
+The number of such families is $\binom{|\mathrm{triples}\ n| - |\mathrm{forced}\ T|}{q - |\mathrm{forced}\ T|}$,
+because the forced triples are fixed and the rest are free.
+The sign for $T$ is $(-1)^{|T|}$.
+Summing over all $T$ gives \eqref{eq:iecount}, and the sum equals $\mathrm{safeCount}\ n\ q$
+by the theorem \verb|ieCount_eq_safeCount|.
+
+The Lean proof runs the same argument in the other order.
+Fix a family $H$ of size $q$ and sum over $T$ first.
+The inner sum over $T$ with $\mathrm{forced}\ T \subseteq H$ collapses to $1$ when $H$ is safe,
+because only $T = \emptyset$ survives, and it collapses to $0$ when $H$ holds a full block,
+because the subsets of the offending blocks cancel in pairs by the binomial identity
+$\sum_{T \subseteq B} (-1)^{|T|} = 0$ for nonempty $B$.
+Swapping the two finite sums then gives the count of safe families.
+The lemma \verb|ieCount_pos_iff| turns the count into an existence statement:
+the count is positive exactly when a safe family of size $q$ exists.
+
+The step from counts to the extremal number uses downward closure.
+Every subset of a safe family is safe, because removing triples removes no full block.
+So when $n$ is at least 3, the positive sizes that occur among safe families form the interval $1, 2, \ldots, M$,
+where $M$ is the largest safe size.
+For $n$ below 3, $M$ is 0 and $\mathrm{value}\ n$ is 0.
+The count of occurring sizes is $M$, and $M$ is $\mathrm{ex}_3(n, K_4^3)$ by definition.
+The Lean proof makes this step with the lemma \texttt{card\_sizes\_eq\_sup},
+which counts the sizes in $[1, |\mathrm{triples}\ n|]$ that occur in a downward closed family.
+That lemma plus \verb|ieCount_pos_iff| gives \verb|value_eq_extremal|.
+
+\subsection{Worked case: $n = 4$}
+
+The case $n = 4$ checks every definition by hand.
+Here $|\mathrm{triples}\ 4| = \binom{4}{3} = 4$ and $|\mathrm{blocks}\ 4| = \binom{4}{4} = 1$.
+Call the single block $S_0$.
+Its 4 triples are all the triples, so $\mathrm{forced}\ \{S_0\}$ has size 4.
+
+Compute $\mathrm{ieCount}\ 4\ q$ for $q = 1, 2, 3, 4$ from \eqref{eq:iecount}.
+The empty set $T = \emptyset$ contributes $\binom{4}{q}$.
+The set $T = \{S_0\}$ contributes $0$ for $q = 1, 2, 3$, because $|\mathrm{forced}\ T| = 4$ exceeds $q$,
+and it contributes $-\binom{0}{0} = -1$ for $q = 4$.
+The values are $\mathrm{ieCount}\ 4\ 1 = 4$, $\mathrm{ieCount}\ 4\ 2 = 6$,
+$\mathrm{ieCount}\ 4\ 3 = 4$, and $\mathrm{ieCount}\ 4\ 4 = 1 - 1 = 0$.
+The positive values occur at $q = 1, 2, 3$, so $\mathrm{value}(4) = 3$.
+
+The safe families give the same answer directly.
+A family $H$ is safe exactly when it misses at least one triple, because the single block needs all 4 triples
+to sit inside $H$.
+Safe families of size $q$ exist for $q = 1, 2, 3$, with counts $4, 6, 4$,
+and no safe family of size $4$ exists, because the full set holds the tetrahedron.
+The largest safe size is $3$, so $\mathrm{ex}_3(4, K_4^3) = 3$, which matches $\mathrm{value}(4) = 3$.
+
+\section{What the formula costs}
+
+The sum in \eqref{eq:iecount} runs over $2^{\binom{n}{4}}$ sets $T$ for one $q$.
+The table below gives the term count for small $n$.
+
+\begin{center}
+\begin{tabular}{c|c|c|c}
+$n$ & $|\mathrm{triples}\ n|$ & $|\mathrm{blocks}\ n|$ & terms $2^{\binom{n}{4}}$ \\
+\hline
+4 & 4 & 1 & 2 \\
+5 & 10 & 5 & 32 \\
+6 & 20 & 15 & 32,768 \\
+7 & 35 & 35 & $34,359,738,368$ \\
+8 & 56 & 70 & about $1.18 \times 10^{21}$ \\
+\end{tabular}
+\end{center}
+
+Each added block doubles the term count, and the block count grows like $n^4 / 24$.
+At $n = 7$, the sum already has more than 34 billion terms.
+At $n = 8$, the sum has about $1.18 \times 10^{21}$ terms.
+Each term also needs the size of $\mathrm{forced}\ T$, which is a union over the blocks in $T$.
+The formula is exact for every $n$, and it is unusable as a computation for large $n$.
+Its value is conceptual: it writes the extremal number as a finite alternating sum,
+and Lean checks the equality of that sum with the safe count for all $n$ and $q$.
+
+The cost explains why the paper claims no asymptotic result.
+An asymptotic bound needs an argument that controls the sum as $n$ grows,
+and the raw term count gives no such control.
+The bounds $0.5611666$ and $0.557789$ come from flag algebra arguments \cite{razborov, jpily26},
+and the inclusion-exclusion sum here is a different object.
+
+\section{What remains open}
+
+The Tur\'an conjecture stays open.
+It asks for a proof that $\pi(K_4^3) = 5/9$, and the current best upper bound is below $0.557789$ \cite{jpily26},
+which still sits above $5/9 = 0.555\ldots$.
+The quoted bound below $0.557789$ sits about $0.0022$ above $5/9 = 0.555\ldots$, and closing it needs a new upper bound argument.
+
+Three concrete questions stay open after this paper.
+First, the asymptotic value of the density needs a proof that the upper bound reaches $5/9$.
+Second, a closed form for $\mathrm{ex}_3(n, K_4^3)$ as a function of $n$ needs a formula
+with far fewer terms than $2^{\binom{n}{4}}$.
+Third, an efficient computation of the extremal number for moderate $n$ needs a method
+that avoids enumerating all blocks, because the term count already passes 34 billion at $n = 7$.
+
+The formal side also has one open item.
+Left to Solve lists the Lean proof as accepted, with statement verification pending \cite{lefttosolve}.
+The statement check confirms that the formal statement in the library says the same thing as the problem
+on \texttt{erdosproblems.com/500} \cite{erdos500}.
+Until that check finishes, the right claim is that Lean accepted the proof of the formal statement,
+and the identification of that statement with the problem page is pending.
+The paper makes no claim beyond that.
+
+\begin{thebibliography}{9}
+
+\bibitem{erdos500} T.~Bloom, Erd\H{o}s Problem 500, \url{https://www.erdosproblems.com/500}.
+
+\bibitem{formal500} Formal Conjectures, \texttt{ErdosProblems/500.lean}, Lean 4 formal statement of Erd\H{o}s Problem 500.
+
+\bibitem{razborov} A.~Razborov, On 3-hypergraphs with forbidden 4-vertex configurations, SIAM Journal on Discrete Mathematics, 2010. Upper bound $0.5611666$ for the Tur\'an density.
+
+\bibitem{jpily26} J.~Jeong, S.~Park, J.~Im, S.~Lee, and J.~Yang, A new upper bound for the Tur\'an density of the tetrahedron, arXiv:2609.27495, 2026. Upper bound below $0.557789$.
+
+\bibitem{lefttosolve} Left to Solve, Erd\H{o}s Problem 500, \url{https://lefttosolve.com/p/Erdos500.erdos_500}. Proof accepted, statement being verified, 28 November 2026.
+
+\bibitem{pr12914} PR 12914, \url{https://github.com/GuillaumeBAUD-coder/open-math-agents/pull/12914}. Lean proof of Erd\H{o}s Problem 500, merged 28 November 2026, author richardsondx, agent codex, model openai/gpt-6.2-astra, file \texttt{proofs/Erdos500.erdos\_500.lean}, 262 lines.
+
+\end{thebibliography}
+
+\end{document}

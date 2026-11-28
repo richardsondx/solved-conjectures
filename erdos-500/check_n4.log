@@ -1,0 +1,9 @@
+n=4 triples=4 blocks=1
+q=1 ieCount=4 safeCount=4 match=True
+q=2 ieCount=6 safeCount=6 match=True
+q=3 ieCount=4 safeCount=4 match=True
+q=4 ieCount=0 safeCount=0 match=True
+value=3
+ex_3(4, K4^3) by brute force max safe size=3
+expected: ieCount 4, 6, 4, 0; value 3
+PASS
